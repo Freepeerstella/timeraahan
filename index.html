@@ -42,6 +42,13 @@
       const [durationMins, setDurationMins] = useState(8 * 60);
       const [isDragging, setIsDragging] = useState(null);
 
+      const lastStartRef = useRef(null);
+      const lastDurationRef = useRef(null);
+
+      const vibrateTick = () => {
+        if (navigator.vibrate) navigator.vibrate(8);
+      };
+
       const size = 360;
       const cx = size / 2;
       const cy = size / 2;
@@ -241,11 +248,19 @@
           const currentEndMins = (startMins + durationMins) % 1440;
           let newDuration = mod(currentEndMins - newMins, 1440);
           if (newDuration < 5) newDuration = 5;
+          if (newMins !== lastStartRef.current) {
+            lastStartRef.current = newMins;
+            vibrateTick();
+          }
           setStartMins(newMins);
           setDurationMins(newDuration);
         } else if (isDragging === 'end') {
           let newDuration = mod(newMins - startMins, 1440);
           if (newDuration < 5) newDuration = 5;
+          if (newDuration !== lastDurationRef.current) {
+            lastDurationRef.current = newDuration;
+            vibrateTick();
+          }
           setDurationMins(newDuration);
         }
       };
@@ -260,7 +275,7 @@
       const handleSetCurrentTime = () => {
         const now = new Date();
         const mins = now.getHours() * 60 + now.getMinutes();
-        setStartMins(Math.round(mins / 5) * 5);
+        setStartMins(mins);
       };
 
       const handleHourChange = (e) => {
@@ -353,11 +368,11 @@
                 <div className="bg-black/20 p-4 sm:p-6 rounded-2xl flex flex-col items-center border border-white/5 focus-within:border-amber-500/50 transition-colors">
                   <span className="text-gray-400 text-xs sm:text-sm font-medium tracking-wide mb-2">ADD HOURS</span>
                   <div className="flex items-center justify-center gap-1 sm:gap-3 w-full">
-                    <button onClick={() => setDurationMins(p => Math.max(0, p - 60))} className="p-1.5 sm:p-2 text-gray-500 hover:text-amber-500 hover:bg-amber-500/10 rounded-full transition-colors flex-shrink-0">
+                    <button onClick={() => { vibrateTick(); setDurationMins(p => Math.max(0, p - 60)); }} className="p-1.5 sm:p-2 text-gray-500 hover:text-amber-500 hover:bg-amber-500/10 rounded-full transition-colors flex-shrink-0">
                       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line></svg>
                     </button>
                     <input type="number" min="0" value={Math.floor(durationMins / 60)} onChange={handleHourChange} className="bg-transparent text-center text-3xl sm:text-4xl font-bold text-white w-12 sm:w-16 outline-none appearance-none" style={{ MozAppearance: 'textfield' }} />
-                    <button onClick={() => setDurationMins(p => p + 60)} className="p-1.5 sm:p-2 text-gray-500 hover:text-amber-500 hover:bg-amber-500/10 rounded-full transition-colors flex-shrink-0">
+                    <button onClick={() => { vibrateTick(); setDurationMins(p => p + 60); }} className="p-1.5 sm:p-2 text-gray-500 hover:text-amber-500 hover:bg-amber-500/10 rounded-full transition-colors flex-shrink-0">
                       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
                     </button>
                   </div>
@@ -365,11 +380,11 @@
                 <div className="bg-black/20 p-4 sm:p-6 rounded-2xl flex flex-col items-center border border-white/5 focus-within:border-amber-500/50 transition-colors">
                   <span className="text-gray-400 text-xs sm:text-sm font-medium tracking-wide mb-2">ADD MINUTES</span>
                   <div className="flex items-center justify-center gap-1 sm:gap-3 w-full">
-                    <button onClick={() => setDurationMins(p => Math.max(0, p - 1))} className="p-1.5 sm:p-2 text-gray-500 hover:text-amber-500 hover:bg-amber-500/10 rounded-full transition-colors flex-shrink-0">
+                    <button onClick={() => { vibrateTick(); setDurationMins(p => Math.max(0, p - 1)); }} className="p-1.5 sm:p-2 text-gray-500 hover:text-amber-500 hover:bg-amber-500/10 rounded-full transition-colors flex-shrink-0">
                       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line></svg>
                     </button>
                     <input type="number" min="0" max="59" value={durationMins % 60} onChange={handleMinChange} className="bg-transparent text-center text-3xl sm:text-4xl font-bold text-white w-12 sm:w-16 outline-none appearance-none" style={{ MozAppearance: 'textfield' }} />
-                    <button onClick={() => setDurationMins(p => p + 1)} className="p-1.5 sm:p-2 text-gray-500 hover:text-amber-500 hover:bg-amber-500/10 rounded-full transition-colors flex-shrink-0">
+                    <button onClick={() => { vibrateTick(); setDurationMins(p => p + 1); }} className="p-1.5 sm:p-2 text-gray-500 hover:text-amber-500 hover:bg-amber-500/10 rounded-full transition-colors flex-shrink-0">
                       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
                     </button>
                   </div>
@@ -378,7 +393,7 @@
 
               <div className="flex flex-wrap gap-2 justify-center">
                 {[15, 30, 60, 480].map((val) => (
-                  <button key={val} onClick={() => addDuration(val)} className="px-3 sm:px-4 py-1.5 sm:py-2 rounded-full bg-white/5 hover:bg-white/10 text-xs sm:text-sm text-gray-300 font-medium transition-colors border border-white/5">
+                  <button key={val} onClick={() => { vibrateTick(); addDuration(val); }} className="px-3 sm:px-4 py-1.5 sm:py-2 rounded-full bg-white/5 hover:bg-white/10 text-xs sm:text-sm text-gray-300 font-medium transition-colors border border-white/5">
                     +{val >= 60 ? `${val / 60}h` : `${val}m`}
                   </button>
                 ))}
