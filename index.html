@@ -2,12 +2,121 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Time Calculator</title>
   <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
   <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
   <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
-  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { -webkit-text-size-adjust: none; text-size-adjust: none; }
+    body {
+      min-height: 100dvh;
+      background: #000;
+      font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', sans-serif;
+      -webkit-font-smoothing: antialiased;
+      color: #fff;
+      overscroll-behavior: none;
+    }
+    button { cursor: pointer; background: none; border: none; font-family: inherit; color: inherit; -webkit-tap-highlight-color: transparent; }
+    input { font-family: inherit; }
+    input[type=number]::-webkit-inner-spin-button,
+    input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; }
+    input[type=number] { -moz-appearance: textfield; }
+
+    /* Segmented control */
+    .seg-ctrl { background: rgba(118,118,128,0.24); border-radius: 9px; padding: 2px; display: flex; }
+    .seg-btn {
+      flex: 1; padding: 7px 12px; border-radius: 7px; font-size: 13px; font-weight: 600;
+      color: rgba(235,235,245,0.6); transition: background 0.2s, color 0.2s, box-shadow 0.2s;
+      display: flex; align-items: center; justify-content: center; gap: 5px; white-space: nowrap;
+    }
+    .seg-btn.active {
+      background: #3A3A3C; color: #fff;
+      box-shadow: 0 3px 8px rgba(0,0,0,0.24), 0 1px 2px rgba(0,0,0,0.12);
+    }
+    .seg-btn:active { opacity: 0.7; }
+
+    /* Cards */
+    .card { background: #1C1C1E; border-radius: 16px; }
+    .card-inner { background: #2C2C2E; border-radius: 12px; }
+
+    /* Stepper button */
+    .step-btn {
+      width: 40px; height: 40px; border-radius: 50%;
+      background: rgba(120,120,128,0.28);
+      color: #fff; font-size: 22px; font-weight: 300;
+      display: flex; align-items: center; justify-content: center;
+      transition: background 0.15s, transform 0.1s;
+      flex-shrink: 0;
+      line-height: 1;
+    }
+    .step-btn:active { background: rgba(120,120,128,0.5); transform: scale(0.92); }
+
+    /* Quick-add pills */
+    .qadd-btn {
+      flex: 1; padding: 10px 4px; background: #1C1C1E; border-radius: 10px;
+      color: #0A84FF; font-weight: 600; font-size: 14px; text-align: center;
+      transition: background 0.15s, transform 0.1s;
+    }
+    .qadd-btn:active { background: #2C2C2E; transform: scale(0.95); }
+
+    /* "Now" button */
+    .now-btn {
+      padding: 7px 16px; background: rgba(10,132,255,0.15); border-radius: 20px;
+      color: #0A84FF; font-weight: 600; font-size: 15px;
+      display: flex; align-items: center; gap: 5px;
+      transition: background 0.15s, transform 0.1s;
+      flex-shrink: 0;
+    }
+    .now-btn:active { background: rgba(10,132,255,0.28); transform: scale(0.95); }
+
+    /* Result card */
+    .result-card {
+      background: rgba(255,159,10,0.12); border-radius: 16px; padding: 20px;
+      border: 1px solid rgba(255,159,10,0.22); text-align: center;
+    }
+
+    /* Full-width action button */
+    .action-btn {
+      width: 100%; padding: 15px; border-radius: 14px;
+      background: rgba(10,132,255,0.12); color: #0A84FF;
+      font-size: 15px; font-weight: 600; letter-spacing: -0.1px;
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+      transition: background 0.15s, transform 0.1s;
+    }
+    .action-btn:active { background: rgba(10,132,255,0.22); transform: scale(0.98); }
+
+    /* Live dot pulse */
+    @keyframes pulse-dot {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.3; }
+    }
+    .live-dot {
+      width: 7px; height: 7px; border-radius: 50%;
+      background: #30D158;
+      animation: pulse-dot 1.8s ease-in-out infinite;
+      flex-shrink: 0;
+    }
+
+    /* Canvas container */
+    .canvas-wrap { position: relative; width: 100%; aspect-ratio: 1 / 1; }
+    canvas { width: 100%; height: 100%; touch-action: none; display: block; }
+
+    /* Separator */
+    .sep { height: 1px; background: rgba(84,84,88,0.55); margin: 0; }
+
+    /* Mode slide animation */
+    .mode-panel { animation: fadeIn 0.22s ease; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
+    /* Number input in stepper */
+    .step-num {
+      color: #fff; font-size: 30px; font-weight: 700; letter-spacing: -1px;
+      background: transparent; border: none; outline: none;
+      text-align: center; width: 52px;
+    }
+  </style>
 </head>
 <body>
   <div id="root"></div>
@@ -18,406 +127,422 @@
     const mod = (n, m) => ((n % m) + m) % m;
 
     const formatTime = (totalMinutes) => {
-      const hours24 = Math.floor(totalMinutes / 60);
-      const minutes = totalMinutes % 60;
-      const hours12 = hours24 % 12 || 12;
-      const ampm = hours24 < 12 || hours24 === 24 ? 'AM' : 'PM';
-      const paddedMinutes = minutes.toString().padStart(2, '0');
-      return `${hours12}:${paddedMinutes} ${ampm}`;
+      const h24 = Math.floor(totalMinutes / 60);
+      const m = totalMinutes % 60;
+      const h12 = h24 % 12 || 12;
+      const ampm = (h24 < 12 || h24 === 24) ? 'AM' : 'PM';
+      return `${h12}:${m.toString().padStart(2,'0')} ${ampm}`;
     };
 
     const formatDuration = (totalMinutes) => {
-      const hours = Math.floor(totalMinutes / 60);
-      const minutes = totalMinutes % 60;
-      if (hours === 0) return `${minutes} min`;
-      if (minutes === 0) return `${hours} hr`;
-      return `${hours} hr ${minutes} min`;
+      const h = Math.floor(totalMinutes / 60);
+      const m = totalMinutes % 60;
+      if (h === 0) return `${m}m`;
+      if (m === 0) return `${h}h`;
+      return `${h}h ${m}m`;
     };
+
+    const nowMins = () => {
+      const n = new Date();
+      return n.getHours() * 60 + n.getMinutes();
+    };
+
+    // Clock icon SVG
+    const IconClock = () => (
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+        <circle cx="12" cy="12" r="10"/>
+        <polyline points="12 6 12 12 16 14"/>
+      </svg>
+    );
 
     function TimeCalculator() {
       const canvasRef = useRef(null);
-
       const [mode, setMode] = useState('visual');
-      const [startMins, setStartMins] = useState(0);
+      const [startMins, setStartMins] = useState(nowMins);
       const [durationMins, setDurationMins] = useState(8 * 60);
       const [isDragging, setIsDragging] = useState(null);
+      const [isLive, setIsLive] = useState(false);
 
       const lastStartRef = useRef(null);
       const lastDurationRef = useRef(null);
+      const liveTimerRef = useRef(null);
 
-      const vibrateTick = () => {
-        if (navigator.vibrate) navigator.vibrate(8);
+      const vibrateTick = () => { if (navigator.vibrate) navigator.vibrate(8); };
+
+      // Canvas constants
+      const SIZE = 360, cx = 180, cy = 180, trackRadius = 140, trackWidth = 38;
+
+      // Live clock sync
+      useEffect(() => {
+        if (isLive) {
+          const sync = () => setStartMins(nowMins());
+          sync();
+          // sync every minute at the start of the next minute
+          const now = new Date();
+          const msUntilNext = (60 - now.getSeconds()) * 1000 - now.getMilliseconds();
+          const firstTimeout = setTimeout(() => {
+            sync();
+            liveTimerRef.current = setInterval(sync, 60000);
+          }, msUntilNext);
+          return () => { clearTimeout(firstTimeout); clearInterval(liveTimerRef.current); };
+        }
+      }, [isLive]);
+
+      const handleSetNow = () => {
+        setStartMins(nowMins());
+        setIsLive(true);
+        vibrateTick();
       };
-
-      const size = 360;
-      const cx = size / 2;
-      const cy = size / 2;
-      const trackRadius = 140;
-      const trackWidth = 38;
 
       const drawCanvas = useCallback(() => {
         if (mode !== 'visual') return;
         const canvas = canvasRef.current;
         if (!canvas) return;
         const ctx = canvas.getContext('2d');
-
         const dpr = window.devicePixelRatio || 1;
-        canvas.width = size * dpr;
-        canvas.height = size * dpr;
+        canvas.width = SIZE * dpr;
+        canvas.height = SIZE * dpr;
         ctx.scale(dpr, dpr);
+        ctx.clearRect(0, 0, SIZE, SIZE);
 
-        ctx.clearRect(0, 0, size, size);
-
+        // Outer track (black ring)
         ctx.beginPath();
-        ctx.arc(cx, cy, trackRadius, 0, 2 * Math.PI);
-        ctx.strokeStyle = '#000000';
+        ctx.arc(cx, cy, trackRadius, 0, 2*Math.PI);
+        ctx.strokeStyle = '#000';
         ctx.lineWidth = trackWidth;
         ctx.stroke();
 
-        const innerFaceRadius = trackRadius - trackWidth / 2;
+        // Inner face
+        const faceR = trackRadius - trackWidth / 2;
         ctx.beginPath();
-        ctx.arc(cx, cy, innerFaceRadius, 0, 2 * Math.PI);
-        ctx.fillStyle = '#2c2c2e';
+        ctx.arc(cx, cy, faceR, 0, 2*Math.PI);
+        ctx.fillStyle = '#2C2C2E';
         ctx.fill();
 
+        // Tick marks
         for (let i = 0; i < 144; i++) {
           const angle = (i / 144) * 2 * Math.PI - Math.PI / 2;
           const isHour = i % 6 === 0;
-          const isHalfHour = i % 3 === 0 && !isHour;
-          const tickLength = isHour ? 8 : isHalfHour ? 5 : 3;
-          const tickStartR = innerFaceRadius - 4;
-
+          const isHalf = i % 3 === 0 && !isHour;
+          const len = isHour ? 8 : isHalf ? 5 : 3;
+          const r0 = faceR - 4;
           ctx.beginPath();
-          ctx.moveTo(cx + tickStartR * Math.cos(angle), cy + tickStartR * Math.sin(angle));
-          ctx.lineTo(cx + (tickStartR - tickLength) * Math.cos(angle), cy + (tickStartR - tickLength) * Math.sin(angle));
-          ctx.strokeStyle = isHour ? '#888888' : '#444444';
-          ctx.lineWidth = isHour ? 2 : 1;
+          ctx.moveTo(cx + r0 * Math.cos(angle), cy + r0 * Math.sin(angle));
+          ctx.lineTo(cx + (r0 - len) * Math.cos(angle), cy + (r0 - len) * Math.sin(angle));
+          ctx.strokeStyle = isHour ? '#666' : '#3A3A3C';
+          ctx.lineWidth = isHour ? 1.5 : 1;
           ctx.stroke();
         }
 
-        ctx.fillStyle = '#a1a1aa';
-        ctx.font = '500 13px system-ui, -apple-system, sans-serif';
+        // Hour labels
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        const labelRadius = innerFaceRadius - 30;
-
-        for (let hour = 0; hour < 24; hour++) {
-          const angle = (hour / 24) * 2 * Math.PI - Math.PI / 2;
-          if (hour === 0 || hour === 12) continue;
-
-          if (hour % 2 === 0) {
-            let text = `${hour}`;
-            if (hour === 6) text = '6AM';
-            if (hour === 18) text = '6PM';
-            if (hour > 12 && hour !== 18) text = `${hour - 12}`;
-            ctx.fillText(text, cx + labelRadius * Math.cos(angle), cy + labelRadius * Math.sin(angle));
+        const lblR = faceR - 30;
+        ctx.fillStyle = '#8E8E93';
+        ctx.font = '500 12px -apple-system, sans-serif';
+        for (let h = 0; h < 24; h++) {
+          if (h === 0 || h === 12) continue;
+          const angle = (h / 24) * 2 * Math.PI - Math.PI / 2;
+          if (h % 2 === 0) {
+            let txt = h === 6 ? '6A' : h === 18 ? '6P' : h > 12 ? `${h-12}` : `${h}`;
+            ctx.fillStyle = '#636366';
+            ctx.fillText(txt, cx + lblR * Math.cos(angle), cy + lblR * Math.sin(angle));
           } else {
             ctx.beginPath();
-            ctx.arc(cx + labelRadius * Math.cos(angle), cy + labelRadius * Math.sin(angle), 1.5, 0, 2 * Math.PI);
-            ctx.fillStyle = '#555555';
+            ctx.arc(cx + lblR * Math.cos(angle), cy + lblR * Math.sin(angle), 1.5, 0, 2*Math.PI);
+            ctx.fillStyle = '#48484A';
             ctx.fill();
-            ctx.fillStyle = '#a1a1aa';
           }
         }
 
-        const topAngle = -Math.PI / 2;
-        ctx.fillStyle = '#60a5fa';
-        ctx.font = '16px sans-serif';
-        ctx.fillText('12AM', cx + labelRadius * Math.cos(topAngle), cy + labelRadius * Math.sin(topAngle) - 14);
+        // 12AM
+        const topA = -Math.PI/2;
+        ctx.fillStyle = '#5AC8FA';
+        ctx.font = '600 13px -apple-system, sans-serif';
+        ctx.fillText('12AM', cx + lblR * Math.cos(topA), cy + lblR * Math.sin(topA) - 12);
         ctx.beginPath();
-        ctx.arc(cx + labelRadius * Math.cos(topAngle), cy + labelRadius * Math.sin(topAngle) + 4, 6, 0, 2 * Math.PI);
+        ctx.arc(cx + lblR * Math.cos(topA), cy + lblR * Math.sin(topA) + 4, 5, 0, 2*Math.PI);
         ctx.fill();
-        ctx.fillStyle = '#2c2c2e';
+        ctx.fillStyle = '#2C2C2E';
         ctx.beginPath();
-        ctx.arc(cx + labelRadius * Math.cos(topAngle) + 3, cy + labelRadius * Math.sin(topAngle) + 2, 5, 0, 2 * Math.PI);
+        ctx.arc(cx + lblR * Math.cos(topA) + 2, cy + lblR * Math.sin(topA) + 2, 4, 0, 2*Math.PI);
         ctx.fill();
 
-        const bottomAngle = Math.PI / 2;
-        ctx.fillStyle = '#fbbf24';
-        ctx.fillText('12PM', cx + labelRadius * Math.cos(bottomAngle), cy + labelRadius * Math.sin(bottomAngle) + 16);
+        // 12PM
+        const botA = Math.PI/2;
+        ctx.fillStyle = '#FF9F0A';
+        ctx.font = '600 13px -apple-system, sans-serif';
+        ctx.fillText('12PM', cx + lblR * Math.cos(botA), cy + lblR * Math.sin(botA) + 14);
         ctx.beginPath();
-        ctx.arc(cx + labelRadius * Math.cos(bottomAngle), cy + labelRadius * Math.sin(bottomAngle) - 2, 5, 0, 2 * Math.PI);
+        ctx.arc(cx + lblR * Math.cos(botA), cy + lblR * Math.sin(botA) - 2, 4, 0, 2*Math.PI);
         ctx.fill();
         for (let i = 0; i < 8; i++) {
-          let a = bottomAngle + (i / 8) * 2 * Math.PI;
+          const a = botA + (i/8)*2*Math.PI;
           ctx.beginPath();
-          ctx.moveTo(cx + labelRadius * Math.cos(bottomAngle) + 7 * Math.cos(a), cy + labelRadius * Math.sin(bottomAngle) - 2 + 7 * Math.sin(a));
-          ctx.lineTo(cx + labelRadius * Math.cos(bottomAngle) + 9 * Math.cos(a), cy + labelRadius * Math.sin(bottomAngle) - 2 + 9 * Math.sin(a));
-          ctx.strokeStyle = '#fbbf24';
+          ctx.moveTo(cx + lblR*Math.cos(botA) + 6*Math.cos(a), cy + lblR*Math.sin(botA) - 2 + 6*Math.sin(a));
+          ctx.lineTo(cx + lblR*Math.cos(botA) + 9*Math.cos(a), cy + lblR*Math.sin(botA) - 2 + 9*Math.sin(a));
+          ctx.strokeStyle = '#FF9F0A';
           ctx.lineWidth = 1.5;
           ctx.stroke();
         }
 
+        // Duration arc
         const startAngle = (startMins / 1440) * 2 * Math.PI - Math.PI / 2;
         const endAngle = startAngle + (durationMins / 1440) * 2 * Math.PI;
-
         ctx.beginPath();
         ctx.arc(cx, cy, trackRadius, startAngle, endAngle, false);
-        ctx.strokeStyle = '#f59e0b';
+        ctx.strokeStyle = '#FF9F0A';
         ctx.lineWidth = trackWidth;
         ctx.lineCap = 'round';
         ctx.stroke();
 
-        const hashSpacingMins = 15;
-        const hashCount = Math.floor(durationMins / hashSpacingMins);
-        ctx.strokeStyle = 'rgba(0, 0, 0, 0.2)';
+        // Hash marks on arc
+        const hashCount = Math.floor(durationMins / 15);
+        ctx.strokeStyle = 'rgba(0,0,0,0.18)';
         ctx.lineWidth = 2;
         for (let i = 1; i < hashCount; i++) {
-          const hAngle = startAngle + (i * hashSpacingMins / 1440) * 2 * Math.PI;
-          const innerR = trackRadius - trackWidth / 2 + 6;
-          const outerR = trackRadius + trackWidth / 2 - 6;
+          const hA = startAngle + (i * 15 / 1440) * 2 * Math.PI;
+          const r1 = trackRadius - trackWidth/2 + 6;
+          const r2 = trackRadius + trackWidth/2 - 6;
           ctx.beginPath();
-          ctx.moveTo(cx + innerR * Math.cos(hAngle), cy + innerR * Math.sin(hAngle));
-          ctx.lineTo(cx + outerR * Math.cos(hAngle), cy + outerR * Math.sin(hAngle));
+          ctx.moveTo(cx + r1*Math.cos(hA), cy + r1*Math.sin(hA));
+          ctx.lineTo(cx + r2*Math.cos(hA), cy + r2*Math.sin(hA));
           ctx.stroke();
         }
 
-        const handleRadius = trackWidth / 2 - 2;
-        const drawHandle = (angle) => {
-          const hx = cx + trackRadius * Math.cos(angle);
-          const hy = cy + trackRadius * Math.sin(angle);
-          ctx.beginPath();
-          ctx.arc(hx, hy, handleRadius, 0, 2 * Math.PI);
-          ctx.fillStyle = '#f59e0b';
-          ctx.fill();
-          ctx.beginPath();
-          ctx.arc(hx, hy, 4, 0, 2 * Math.PI);
-          ctx.fillStyle = '#ffffff';
-          ctx.fill();
-        };
-
-        drawHandle(startAngle);
-        drawHandle(endAngle);
+        // Handles
+        const hR = trackWidth/2 - 3;
+        [[startAngle, '#FF9F0A'], [endAngle, '#FF9F0A']].forEach(([a, c]) => {
+          const hx = cx + trackRadius * Math.cos(a);
+          const hy = cy + trackRadius * Math.sin(a);
+          ctx.beginPath(); ctx.arc(hx, hy, hR, 0, 2*Math.PI);
+          ctx.fillStyle = c; ctx.fill();
+          ctx.beginPath(); ctx.arc(hx, hy, 4.5, 0, 2*Math.PI);
+          ctx.fillStyle = '#fff'; ctx.fill();
+        });
       }, [startMins, durationMins, mode]);
 
-      useEffect(() => {
-        drawCanvas();
-      }, [drawCanvas]);
+      useEffect(() => { drawCanvas(); }, [drawCanvas]);
 
       const getPointerPos = (e) => {
-        const canvas = canvasRef.current;
-        if (!canvas) return { x: 0, y: 0 };
-        const rect = canvas.getBoundingClientRect();
-        const scaleX = size / rect.width;
-        const scaleY = size / rect.height;
-        const clientX = e.touches ? e.touches[0].clientX : e.clientX;
-        const clientY = e.touches ? e.touches[0].clientY : e.clientY;
-        return {
-          x: (clientX - rect.left) * scaleX,
-          y: (clientY - rect.top) * scaleY
-        };
+        const c = canvasRef.current;
+        if (!c) return {x:0, y:0};
+        const r = c.getBoundingClientRect();
+        const cx2 = e.touches ? e.touches[0].clientX : e.clientX;
+        const cy2 = e.touches ? e.touches[0].clientY : e.clientY;
+        return { x: (cx2 - r.left) * (SIZE / r.width), y: (cy2 - r.top) * (SIZE / r.height) };
       };
 
-      const getMinutesFromPos = (x, y) => {
-        let angle = Math.atan2(y - cy, x - cx);
-        angle += Math.PI / 2;
-        if (angle < 0) angle += 2 * Math.PI;
-        let mins = (angle / (2 * Math.PI)) * 1440;
-        return Math.round(mins / 5) * 5;
+      const getMinsFromPos = (x, y) => {
+        let a = Math.atan2(y - cy, x - cx) + Math.PI/2;
+        if (a < 0) a += 2*Math.PI;
+        return Math.round((a / (2*Math.PI)) * 1440 / 5) * 5;
       };
 
       const handlePointerDown = (e) => {
         if (mode !== 'visual') return;
-        const { x, y } = getPointerPos(e);
-
-        const startAngle = (startMins / 1440) * 2 * Math.PI - Math.PI / 2;
-        const endAngle = startAngle + (durationMins / 1440) * 2 * Math.PI;
-
-        const sx = cx + trackRadius * Math.cos(startAngle);
-        const sy = cy + trackRadius * Math.sin(startAngle);
-        const ex = cx + trackRadius * Math.cos(endAngle);
-        const ey = cy + trackRadius * Math.sin(endAngle);
-
-        const hitThreshold = trackWidth * 1.5;
-
-        if (Math.hypot(x - sx, y - sy) < hitThreshold) {
-          setIsDragging('start');
-          e.target.setPointerCapture(e.pointerId);
-        } else if (Math.hypot(x - ex, y - ey) < hitThreshold) {
-          setIsDragging('end');
-          e.target.setPointerCapture(e.pointerId);
-        }
+        const {x, y} = getPointerPos(e);
+        const sA = (startMins/1440)*2*Math.PI - Math.PI/2;
+        const eA = sA + (durationMins/1440)*2*Math.PI;
+        const sx = cx + trackRadius*Math.cos(sA), sy = cy + trackRadius*Math.sin(sA);
+        const ex = cx + trackRadius*Math.cos(eA), ey = cy + trackRadius*Math.sin(eA);
+        const thresh = trackWidth * 1.5;
+        if (Math.hypot(x-sx, y-sy) < thresh) { setIsDragging('start'); e.target.setPointerCapture(e.pointerId); }
+        else if (Math.hypot(x-ex, y-ey) < thresh) { setIsDragging('end'); e.target.setPointerCapture(e.pointerId); }
       };
 
       const handlePointerMove = (e) => {
         if (!isDragging) return;
-        const { x, y } = getPointerPos(e);
-        const newMins = getMinutesFromPos(x, y);
-
+        const {x, y} = getPointerPos(e);
+        const newMins = getMinsFromPos(x, y);
         if (isDragging === 'start') {
-          const currentEndMins = (startMins + durationMins) % 1440;
-          let newDuration = mod(currentEndMins - newMins, 1440);
-          if (newDuration < 5) newDuration = 5;
-          if (newMins !== lastStartRef.current) {
-            lastStartRef.current = newMins;
-            vibrateTick();
-          }
+          const endFixed = (startMins + durationMins) % 1440;
+          let newDur = mod(endFixed - newMins, 1440);
+          if (newDur < 5) newDur = 5;
+          if (newMins !== lastStartRef.current) { lastStartRef.current = newMins; vibrateTick(); }
+          setIsLive(false);
           setStartMins(newMins);
-          setDurationMins(newDuration);
-        } else if (isDragging === 'end') {
-          let newDuration = mod(newMins - startMins, 1440);
-          if (newDuration < 5) newDuration = 5;
-          if (newDuration !== lastDurationRef.current) {
-            lastDurationRef.current = newDuration;
-            vibrateTick();
-          }
-          setDurationMins(newDuration);
+          setDurationMins(newDur);
+        } else {
+          let newDur = mod(newMins - startMins, 1440);
+          if (newDur < 5) newDur = 5;
+          if (newDur !== lastDurationRef.current) { lastDurationRef.current = newDur; vibrateTick(); }
+          setDurationMins(newDur);
         }
       };
 
       const handlePointerUp = (e) => {
         setIsDragging(null);
-        if (e.target.hasPointerCapture(e.pointerId)) {
-          e.target.releasePointerCapture(e.pointerId);
-        }
+        if (e.target.hasPointerCapture && e.target.hasPointerCapture(e.pointerId)) e.target.releasePointerCapture(e.pointerId);
       };
-
-      const handleSetCurrentTime = () => {
-        const now = new Date();
-        const mins = now.getHours() * 60 + now.getMinutes();
-        setStartMins(mins);
-      };
-
-      const handleHourChange = (e) => {
-        let val = parseInt(e.target.value) || 0;
-        if (val < 0) val = 0;
-        setDurationMins(val * 60 + (durationMins % 60));
-      };
-
-      const handleMinChange = (e) => {
-        let val = parseInt(e.target.value) || 0;
-        if (val < 0) val = 0;
-        if (val > 59) val = 59;
-        setDurationMins(Math.floor(durationMins / 60) * 60 + val);
-      };
-
-      const addDuration = (mins) => setDurationMins(prev => prev + mins);
 
       const totalMins = startMins + durationMins;
       const endMins = totalMins % 1440;
       const daysOffset = Math.floor(totalMins / 1440);
 
+      const stepHours = (d) => { vibrateTick(); setIsLive(false); setDurationMins(p => Math.max(0, p + d * 60)); };
+      const stepMinutes = (d) => { vibrateTick(); setIsLive(false); setDurationMins(p => Math.max(0, p + d)); };
+      const quickAdd = (m) => { vibrateTick(); setIsLive(false); setDurationMins(p => p + m); };
+
       return (
-        <div className="min-h-screen bg-neutral-900 flex items-center justify-center p-3 sm:p-6 font-sans select-none">
-          <div className="bg-[#1c1c1e] p-5 sm:p-8 rounded-[2rem] sm:rounded-[2.5rem] w-full max-w-md shadow-2xl flex flex-col items-center border border-white/5">
+        <div style={{minHeight:'100dvh', display:'flex', alignItems:'center', justifyContent:'center', padding:'16px', paddingBottom:'env(safe-area-inset-bottom, 16px)'}}>
+          <div style={{width:'100%', maxWidth:'390px', display:'flex', flexDirection:'column', gap:'0'}}>
 
-            <div className="flex w-full bg-black/40 p-1.5 rounded-full mb-6">
-              <button
-                onClick={() => setMode('visual')}
-                className={`flex-1 py-2 rounded-full text-sm font-semibold transition-all flex justify-center items-center gap-2 ${mode === 'visual' ? 'bg-[#2c2c2e] text-white shadow' : 'text-gray-400 hover:text-white'}`}
-              >
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-                Visual Dial
-              </button>
-              <button
-                onClick={() => setMode('calc')}
-                className={`flex-1 py-2 rounded-full text-sm font-semibold transition-all flex justify-center items-center gap-2 ${mode === 'calc' ? 'bg-[#2c2c2e] text-white shadow' : 'text-gray-400 hover:text-white'}`}
-              >
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="4" y="2" width="16" height="20" rx="2" ry="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="8" y1="10" x2="16" y2="10"/><line x1="8" y1="14" x2="16" y2="14"/><line x1="8" y1="18" x2="10" y2="18"/></svg>
-                Quick Calc
-              </button>
-            </div>
-
-            <div className={`w-full flex flex-col items-center transition-opacity duration-300 ${mode === 'visual' ? 'opacity-100 block' : 'opacity-0 hidden'}`}>
-              <div className="flex justify-between w-full px-2 mb-6">
-                <div className="flex flex-col items-center">
-                  <span className="text-[10px] sm:text-xs text-gray-400 font-bold tracking-widest mb-1">START</span>
-                  <span className="text-2xl sm:text-3xl text-white font-bold tracking-tight">{formatTime(startMins)}</span>
-                </div>
-                <div className="flex flex-col items-center">
-                  <span className="text-[10px] sm:text-xs text-gray-400 font-bold tracking-widest mb-1">END</span>
-                  <span className="text-2xl sm:text-3xl text-white font-bold tracking-tight">{formatTime(endMins)}</span>
-                </div>
-              </div>
-
-              <div className="relative w-full max-w-[360px] aspect-square my-2">
-                <canvas
-                  ref={canvasRef}
-                  onPointerDown={handlePointerDown}
-                  onPointerMove={handlePointerMove}
-                  onPointerUp={handlePointerUp}
-                  onPointerCancel={handlePointerUp}
-                  style={{
-                    width: '100%',
-                    height: '100%',
-                    touchAction: 'none',
-                    cursor: isDragging ? 'grabbing' : 'pointer'
-                  }}
-                />
-              </div>
-
-              <div className="mt-4 flex flex-col items-center">
-                <span className="text-3xl sm:text-4xl text-white font-bold tracking-tight">{formatDuration(durationMins)}</span>
-                <span className="text-xs sm:text-sm text-gray-400 mt-2 font-medium">Total Duration</span>
+            {/* App Header */}
+            <div style={{paddingBottom:'16px'}}>
+              <h1 style={{fontSize:'28px', fontWeight:'700', letterSpacing:'-0.5px', marginBottom:'14px', color:'#fff'}}>
+                Time Calculator
+              </h1>
+              {/* Segmented Control */}
+              <div className="seg-ctrl">
+                <button className={`seg-btn ${mode==='visual'?'active':''}`} onClick={() => setMode('visual')}>
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                  Visual Dial
+                </button>
+                <button className={`seg-btn ${mode==='calc'?'active':''}`} onClick={() => setMode('calc')}>
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="8" y1="10" x2="16" y2="10"/><line x1="8" y1="14" x2="16" y2="14"/><line x1="8" y1="18" x2="10" y2="18"/></svg>
+                  Quick Calc
+                </button>
               </div>
             </div>
 
-            <div className={`w-full flex flex-col space-y-5 transition-opacity duration-300 ${mode === 'calc' ? 'opacity-100 block' : 'opacity-0 hidden'}`}>
+            {/* ── VISUAL DIAL MODE ── */}
+            {mode === 'visual' && (
+              <div className="mode-panel" style={{display:'flex', flexDirection:'column', gap:'12px'}}>
 
-              <div className="bg-black/20 p-4 sm:p-5 rounded-2xl flex items-center justify-between border border-white/5">
-                <span className="text-sm sm:text-base text-gray-400 font-medium">Starting from</span>
-                <div className="flex items-center gap-3">
-                  <span className="text-xl sm:text-2xl text-white font-bold">{formatTime(startMins)}</span>
-                  <button onClick={handleSetCurrentTime} className="p-2 bg-blue-500/10 rounded-full hover:bg-blue-500/20 text-blue-400 transition-colors" title="Set to current time">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 2v6h-6"/><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 8v6h6"/></svg>
-                  </button>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3 sm:gap-4">
-                <div className="bg-black/20 p-4 sm:p-6 rounded-2xl flex flex-col items-center border border-white/5 focus-within:border-amber-500/50 transition-colors">
-                  <span className="text-gray-400 text-xs sm:text-sm font-medium tracking-wide mb-2">ADD HOURS</span>
-                  <div className="flex items-center justify-center gap-1 sm:gap-3 w-full">
-                    <button onClick={() => { vibrateTick(); setDurationMins(p => Math.max(0, p - 60)); }} className="p-1.5 sm:p-2 text-gray-500 hover:text-amber-500 hover:bg-amber-500/10 rounded-full transition-colors flex-shrink-0">
-                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line></svg>
-                    </button>
-                    <input type="number" min="0" value={Math.floor(durationMins / 60)} onChange={handleHourChange} className="bg-transparent text-center text-3xl sm:text-4xl font-bold text-white w-12 sm:w-16 outline-none appearance-none" style={{ MozAppearance: 'textfield' }} />
-                    <button onClick={() => { vibrateTick(); setDurationMins(p => p + 60); }} className="p-1.5 sm:p-2 text-gray-500 hover:text-amber-500 hover:bg-amber-500/10 rounded-full transition-colors flex-shrink-0">
-                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
-                    </button>
+                {/* START / END row */}
+                <div style={{display:'grid', gridTemplateColumns:'1fr 1fr', gap:'10px'}}>
+                  <div className="card" style={{padding:'14px 16px'}}>
+                    <div style={{fontSize:'11px', fontWeight:'600', letterSpacing:'0.6px', textTransform:'uppercase', color:'rgba(235,235,245,0.5)', marginBottom:'6px'}}>Start</div>
+                    <div style={{fontSize:'22px', fontWeight:'700', letterSpacing:'-0.5px', color:'#fff'}}>{formatTime(startMins)}</div>
+                  </div>
+                  <div className="card" style={{padding:'14px 16px'}}>
+                    <div style={{fontSize:'11px', fontWeight:'600', letterSpacing:'0.6px', textTransform:'uppercase', color:'rgba(235,235,245,0.5)', marginBottom:'6px'}}>End</div>
+                    <div style={{fontSize:'22px', fontWeight:'700', letterSpacing:'-0.5px', color:'#FF9F0A'}}>{formatTime(endMins)}{daysOffset > 0 && <span style={{fontSize:'13px', fontWeight:'600', color:'rgba(255,159,10,0.7)', marginLeft:'4px'}}>+{daysOffset}d</span>}</div>
                   </div>
                 </div>
-                <div className="bg-black/20 p-4 sm:p-6 rounded-2xl flex flex-col items-center border border-white/5 focus-within:border-amber-500/50 transition-colors">
-                  <span className="text-gray-400 text-xs sm:text-sm font-medium tracking-wide mb-2">ADD MINUTES</span>
-                  <div className="flex items-center justify-center gap-1 sm:gap-3 w-full">
-                    <button onClick={() => { vibrateTick(); setDurationMins(p => Math.max(0, p - 1)); }} className="p-1.5 sm:p-2 text-gray-500 hover:text-amber-500 hover:bg-amber-500/10 rounded-full transition-colors flex-shrink-0">
-                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line></svg>
-                    </button>
-                    <input type="number" min="0" max="59" value={durationMins % 60} onChange={handleMinChange} className="bg-transparent text-center text-3xl sm:text-4xl font-bold text-white w-12 sm:w-16 outline-none appearance-none" style={{ MozAppearance: 'textfield' }} />
-                    <button onClick={() => { vibrateTick(); setDurationMins(p => p + 1); }} className="p-1.5 sm:p-2 text-gray-500 hover:text-amber-500 hover:bg-amber-500/10 rounded-full transition-colors flex-shrink-0">
-                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
-                    </button>
+
+                {/* Canvas */}
+                <div className="card" style={{padding:'14px'}}>
+                  <div className="canvas-wrap">
+                    <canvas
+                      ref={canvasRef}
+                      onPointerDown={handlePointerDown}
+                      onPointerMove={handlePointerMove}
+                      onPointerUp={handlePointerUp}
+                      onPointerCancel={handlePointerUp}
+                      style={{cursor: isDragging ? 'grabbing' : 'pointer'}}
+                    />
                   </div>
                 </div>
-              </div>
 
-              <div className="flex flex-wrap gap-2 justify-center">
-                {[15, 30, 60, 480].map((val) => (
-                  <button key={val} onClick={() => { vibrateTick(); addDuration(val); }} className="px-3 sm:px-4 py-1.5 sm:py-2 rounded-full bg-white/5 hover:bg-white/10 text-xs sm:text-sm text-gray-300 font-medium transition-colors border border-white/5">
-                    +{val >= 60 ? `${val / 60}h` : `${val}m`}
+                {/* Duration display */}
+                <div className="card" style={{padding:'16px 20px', display:'flex', alignItems:'center', justifyContent:'space-between'}}>
+                  <div>
+                    <div style={{fontSize:'11px', fontWeight:'600', letterSpacing:'0.6px', textTransform:'uppercase', color:'rgba(235,235,245,0.5)', marginBottom:'5px'}}>Duration</div>
+                    <div style={{fontSize:'28px', fontWeight:'700', letterSpacing:'-1px', color:'#fff'}}>{formatDuration(durationMins)}</div>
+                  </div>
+                  <button className="now-btn" onClick={handleSetNow}>
+                    {isLive && <span className="live-dot" />}
+                    {!isLive && <IconClock />}
+                    {isLive ? 'Live' : 'Now'}
                   </button>
-                ))}
-              </div>
+                </div>
 
-              <div className="mt-2 flex flex-col items-center justify-center p-6 sm:p-8 bg-amber-500/10 rounded-3xl border border-amber-500/20 shadow-inner">
-                <span className="text-amber-500 text-xs sm:text-sm font-bold tracking-widest mb-2">IT WILL BE</span>
-                <div className="flex items-baseline gap-2">
-                  <span className="text-4xl sm:text-5xl text-white font-bold tracking-tight">{formatTime(endMins)}</span>
-                  {daysOffset > 0 && (
-                    <span className="text-sm sm:text-base text-amber-500/80 font-bold bg-amber-500/10 px-2 py-1 rounded-md">+{daysOffset} day{daysOffset > 1 ? 's' : ''}</span>
+              </div>
+            )}
+
+            {/* ── QUICK CALC MODE ── */}
+            {mode === 'calc' && (
+              <div className="mode-panel" style={{display:'flex', flexDirection:'column', gap:'10px'}}>
+
+                {/* Start Time */}
+                <div className="card" style={{padding:'16px'}}>
+                  <div style={{fontSize:'11px', fontWeight:'600', letterSpacing:'0.6px', textTransform:'uppercase', color:'rgba(235,235,245,0.5)', marginBottom:'10px'}}>Start Time</div>
+                  <div style={{display:'flex', alignItems:'center', justifyContent:'space-between', gap:'12px'}}>
+                    <div style={{fontSize:'36px', fontWeight:'700', letterSpacing:'-1.5px', color:'#fff', lineHeight:1}}>{formatTime(startMins)}</div>
+                    <button className="now-btn" onClick={handleSetNow} style={{flexShrink:0}}>
+                      {isLive
+                        ? <><span className="live-dot" />Live</>
+                        : <><IconClock />Now</>
+                      }
+                    </button>
+                  </div>
+                  {isLive && (
+                    <div style={{marginTop:'10px', fontSize:'12px', color:'rgba(48,209,88,0.8)', display:'flex', alignItems:'center', gap:'5px'}}>
+                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                      Synced to current time · updates each minute
+                    </div>
                   )}
                 </div>
-              </div>
-            </div>
 
-            {mode === 'visual' && (
-              <button
-                onClick={handleSetCurrentTime}
-                className="mt-6 px-5 py-2.5 bg-white/10 hover:bg-white/20 active:bg-white/30 text-white rounded-full text-sm font-semibold transition-all flex items-center gap-2"
-              >
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-                Start from Current Time
-              </button>
+                {/* Duration steppers */}
+                <div className="card" style={{padding:'16px'}}>
+                  <div style={{fontSize:'11px', fontWeight:'600', letterSpacing:'0.6px', textTransform:'uppercase', color:'rgba(235,235,245,0.5)', marginBottom:'12px'}}>Add Duration</div>
+                  <div style={{display:'grid', gridTemplateColumns:'1fr 1fr', gap:'10px'}}>
+
+                    {/* Hours */}
+                    <div className="card-inner" style={{padding:'14px 12px'}}>
+                      <div style={{fontSize:'11px', fontWeight:'600', letterSpacing:'0.5px', textTransform:'uppercase', color:'rgba(235,235,245,0.4)', textAlign:'center', marginBottom:'10px'}}>Hours</div>
+                      <div style={{display:'flex', alignItems:'center', justifyContent:'space-between'}}>
+                        <button className="step-btn" onClick={() => stepHours(-1)}>−</button>
+                        <span style={{color:'#fff', fontSize:'32px', fontWeight:'700', letterSpacing:'-1px', minWidth:'44px', textAlign:'center', lineHeight:1}}>
+                          {Math.floor(durationMins / 60)}
+                        </span>
+                        <button className="step-btn" onClick={() => stepHours(1)}>+</button>
+                      </div>
+                    </div>
+
+                    {/* Minutes */}
+                    <div className="card-inner" style={{padding:'14px 12px'}}>
+                      <div style={{fontSize:'11px', fontWeight:'600', letterSpacing:'0.5px', textTransform:'uppercase', color:'rgba(235,235,245,0.4)', textAlign:'center', marginBottom:'10px'}}>Minutes</div>
+                      <div style={{display:'flex', alignItems:'center', justifyContent:'space-between'}}>
+                        <button className="step-btn" onClick={() => stepMinutes(-1)}>−</button>
+                        <span style={{color:'#fff', fontSize:'32px', fontWeight:'700', letterSpacing:'-1px', minWidth:'44px', textAlign:'center', lineHeight:1}}>
+                          {durationMins % 60}
+                        </span>
+                        <button className="step-btn" onClick={() => stepMinutes(1)}>+</button>
+                      </div>
+                    </div>
+
+                  </div>
+
+                  {/* Duration summary */}
+                  <div style={{marginTop:'12px', padding:'10px 14px', background:'rgba(255,159,10,0.08)', borderRadius:'10px', display:'flex', alignItems:'center', justifyContent:'space-between'}}>
+                    <span style={{fontSize:'13px', color:'rgba(235,235,245,0.5)', fontWeight:'500'}}>Total duration</span>
+                    <span style={{fontSize:'16px', fontWeight:'700', color:'#FF9F0A', letterSpacing:'-0.3px'}}>{formatDuration(durationMins)}</span>
+                  </div>
+                </div>
+
+                {/* Quick Add */}
+                <div>
+                  <div style={{fontSize:'11px', fontWeight:'600', letterSpacing:'0.6px', textTransform:'uppercase', color:'rgba(235,235,245,0.5)', marginBottom:'8px', paddingLeft:'2px'}}>Quick Add</div>
+                  <div style={{display:'flex', gap:'8px'}}>
+                    {[15, 30, 60, 120, 480].map(v => (
+                      <button key={v} className="qadd-btn" onClick={() => quickAdd(v)}>
+                        +{v >= 60 ? `${v/60}h` : `${v}m`}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Result */}
+                <div className="result-card">
+                  <div style={{fontSize:'11px', fontWeight:'600', letterSpacing:'1px', textTransform:'uppercase', color:'rgba(255,159,10,0.7)', marginBottom:'8px'}}>It will be</div>
+                  <div style={{fontSize:'44px', fontWeight:'700', letterSpacing:'-2px', color:'#fff', lineHeight:1, marginBottom:'6px'}}>
+                    {formatTime(endMins)}
+                    {daysOffset > 0 && (
+                      <span style={{fontSize:'15px', fontWeight:'700', color:'rgba(255,159,10,0.8)', letterSpacing:'-0.2px', marginLeft:'8px', verticalAlign:'middle'}}>
+                        +{daysOffset}d
+                      </span>
+                    )}
+                  </div>
+                  <div style={{fontSize:'13px', color:'rgba(235,235,245,0.45)', letterSpacing:'-0.1px'}}>
+                    {formatDuration(durationMins)} after {formatTime(startMins)}
+                  </div>
+                </div>
+
+              </div>
             )}
 
           </div>
@@ -425,8 +550,7 @@
       );
     }
 
-    const root = ReactDOM.createRoot(document.getElementById('root'));
-    root.render(<TimeCalculator />);
+    ReactDOM.createRoot(document.getElementById('root')).render(<TimeCalculator />);
   </script>
 </body>
 </html>
