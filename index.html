@@ -162,6 +162,10 @@
       const [durationMins, setDurationMins] = useState(8 * 60);
       const [isDragging, setIsDragging] = useState(null);
       const [isLive, setIsLive] = useState(false);
+      const [editingField, setEditingField] = useState(null); // 'hours' | 'minutes' | null
+      const [editValue, setEditValue] = useState('');
+      const hoursInputRef = useRef(null);
+      const minsInputRef = useRef(null);
 
       const lastStartRef = useRef(null);
       const lastDurationRef = useRef(null);
@@ -384,6 +388,32 @@
       const stepMinutes = (d) => { vibrateTick(); setIsLive(false); setDurationMins(p => Math.max(0, p + d)); };
       const quickAdd = (m) => { vibrateTick(); setIsLive(false); setDurationMins(p => p + m); };
 
+      const openEdit = (field) => {
+        const val = field === 'hours' ? String(Math.floor(durationMins / 60)) : String(durationMins % 60);
+        setEditingField(field);
+        setEditValue(val);
+        // focus after state settles
+        setTimeout(() => {
+          const ref = field === 'hours' ? hoursInputRef : minsInputRef;
+          if (ref.current) { ref.current.focus(); ref.current.select(); }
+        }, 30);
+      };
+
+      const commitEdit = (field, raw) => {
+        const num = parseInt(raw, 10);
+        if (!isNaN(num) && num >= 0) {
+          if (field === 'hours') {
+            setDurationMins(num * 60 + (durationMins % 60));
+          } else {
+            const clamped = Math.min(59, num);
+            setDurationMins(Math.floor(durationMins / 60) * 60 + clamped);
+          }
+          vibrateTick();
+        }
+        setEditingField(null);
+        setEditValue('');
+      };
+
       return (
         <div style={{minHeight:'100dvh', display:'flex', alignItems:'center', justifyContent:'center', padding:'16px', paddingBottom:'env(safe-area-inset-bottom, 16px)'}}>
           <div style={{width:'100%', maxWidth:'390px', display:'flex', flexDirection:'column', gap:'0'}}>
@@ -486,9 +516,21 @@
                       <div style={{fontSize:'11px', fontWeight:'600', letterSpacing:'0.5px', textTransform:'uppercase', color:'rgba(235,235,245,0.4)', textAlign:'center', marginBottom:'10px'}}>Hours</div>
                       <div style={{display:'flex', alignItems:'center', justifyContent:'space-between'}}>
                         <button className="step-btn" onClick={() => stepHours(-1)}>−</button>
-                        <span style={{color:'#fff', fontSize:'32px', fontWeight:'700', letterSpacing:'-1px', minWidth:'44px', textAlign:'center', lineHeight:1}}>
-                          {Math.floor(durationMins / 60)}
-                        </span>
+                        {editingField === 'hours' ? (
+                          <input
+                            ref={hoursInputRef}
+                            type="number" min="0"
+                            value={editValue}
+                            onChange={e => setEditValue(e.target.value)}
+                            onBlur={e => commitEdit('hours', e.target.value)}
+                            onKeyDown={e => { if (e.key === 'Enter') commitEdit('hours', editValue); if (e.key === 'Escape') { setEditingField(null); setEditValue(''); } }}
+                            style={{color:'#fff', fontSize:'32px', fontWeight:'700', letterSpacing:'-1px', width:'54px', textAlign:'center', background:'transparent', border:'none', outline:'none', lineHeight:1, padding:0}}
+                          />
+                        ) : (
+                          <span onClick={() => openEdit('hours')} style={{color:'#fff', fontSize:'32px', fontWeight:'700', letterSpacing:'-1px', minWidth:'44px', textAlign:'center', lineHeight:1, cursor:'text'}}>
+                            {Math.floor(durationMins / 60)}
+                          </span>
+                        )}
                         <button className="step-btn" onClick={() => stepHours(1)}>+</button>
                       </div>
                     </div>
@@ -498,9 +540,21 @@
                       <div style={{fontSize:'11px', fontWeight:'600', letterSpacing:'0.5px', textTransform:'uppercase', color:'rgba(235,235,245,0.4)', textAlign:'center', marginBottom:'10px'}}>Minutes</div>
                       <div style={{display:'flex', alignItems:'center', justifyContent:'space-between'}}>
                         <button className="step-btn" onClick={() => stepMinutes(-1)}>−</button>
-                        <span style={{color:'#fff', fontSize:'32px', fontWeight:'700', letterSpacing:'-1px', minWidth:'44px', textAlign:'center', lineHeight:1}}>
-                          {durationMins % 60}
-                        </span>
+                        {editingField === 'minutes' ? (
+                          <input
+                            ref={minsInputRef}
+                            type="number" min="0" max="59"
+                            value={editValue}
+                            onChange={e => setEditValue(e.target.value)}
+                            onBlur={e => commitEdit('minutes', e.target.value)}
+                            onKeyDown={e => { if (e.key === 'Enter') commitEdit('minutes', editValue); if (e.key === 'Escape') { setEditingField(null); setEditValue(''); } }}
+                            style={{color:'#fff', fontSize:'32px', fontWeight:'700', letterSpacing:'-1px', width:'54px', textAlign:'center', background:'transparent', border:'none', outline:'none', lineHeight:1, padding:0}}
+                          />
+                        ) : (
+                          <span onClick={() => openEdit('minutes')} style={{color:'#fff', fontSize:'32px', fontWeight:'700', letterSpacing:'-1px', minWidth:'44px', textAlign:'center', lineHeight:1, cursor:'text'}}>
+                            {durationMins % 60}
+                          </span>
+                        )}
                         <button className="step-btn" onClick={() => stepMinutes(1)}>+</button>
                       </div>
                     </div>
